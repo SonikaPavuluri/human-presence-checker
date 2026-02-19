@@ -1,0 +1,310 @@
+<!DOCTYPE html><html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Human Interaction Presence Checker</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"><!-- Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: 'Poppins', sans-serif;
+    }
+
+    body {
+        background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        color: #fff;
+    }
+
+    .container {
+        width: 90%;
+        max-width: 1200px;
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 20px;
+        padding: 30px;
+        backdrop-filter: blur(15px);
+        box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    }
+
+    .header {
+        text-align: center;
+        margin-bottom: 30px;
+    }
+
+    .header h1 {
+        font-weight: 600;
+        font-size: 28px;
+    }
+
+    .header p {
+        opacity: 0.85;
+        font-size: 14px;
+    }
+
+    .main {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 25px;
+    }
+
+    .video-box {
+        border-radius: 15px;
+        overflow: hidden;
+        background: #000;
+        border: 2px solid rgba(255,255,255,0.2);
+    }
+
+    .video-box img {
+        width: 100%;
+        display: block;
+    }
+
+    .status-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .status-card {
+        background: rgba(255,255,255,0.12);
+        padding: 18px;
+        border-radius: 15px;
+        box-shadow: inset 0 0 10px rgba(255,255,255,0.05);
+    }
+
+    .status-card h3 {
+        font-size: 16px;
+        margin-bottom: 8px;
+        font-weight: 500;
+    }
+
+    .status {
+        font-size: 14px;
+        padding: 6px 10px;
+        border-radius: 20px;
+        display: inline-block;
+        margin-top: 5px;
+    }
+
+    .active { background: #2ecc71; color: #000; }
+    .warning { background: #f1c40f; color: #000; }
+    .danger  { background: #e74c3c; }
+    .idle    { background: #7f8c8d; }
+
+    footer {
+        text-align: center;
+        margin-top: 25px;
+        font-size: 12px;
+        opacity: 0.6;
+    }
+</style>
+
+</head>
+<body><div class="container">
+    <div class="header">
+        <h1>Human Interaction Presence Checker</h1>
+        <p>Live human, motion & mouse behavior verification (No CAPTCHA)</p>
+    </div><div class="main">
+    <!-- Live Camera -->
+    <div class="video-box">
+       <video id="video" autoplay playsinline></video>
+    </div>
+
+    <!-- Status Panel -->
+    <div class="status-panel">
+        <div class="status-card">
+            <h3>Human Presence</h3>
+            <span id="humanStatus" class="status idle">Checking...</span>
+        </div>
+
+        <div class="status-card">
+            <h3>Motion Status</h3>
+            <span id="motionStatus" class="status idle">Waiting...</span>
+        </div>
+
+        <div class="status-card">
+            <h3>Mouse Activity</h3>
+            <span id="mouseStatus" class="status idle">Not detected</span>
+        </div>
+
+        <div class="status-card">
+            <h3>Bot Behavior</h3>
+            <span id="botStatus" class="status idle">Analyzing...</span>
+        </div>
+    </div>
+</div>
+
+<footer>
+    © 2026 | Human Interaction Presence Checker
+</footer>
+
+</div><script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    function applyStatusStyle(element, text) {
+
+        element.classList.remove("active", "warning", "danger", "idle");
+
+        text = text.trim();
+
+        // 🔴 FIRST check negative cases
+        if (text.includes("No Human")) {
+            element.classList.add("danger");
+        }
+        else if (text.includes("Bot Behaviour Detected")) {
+            element.classList.add("danger");
+        }
+
+        // 🟠 Warning cases
+        else if (text.includes("No Motion") || text.includes("Idle")) {
+            element.classList.add("warning");
+        }
+
+        // 🟢 Positive cases
+        else if (text.includes("Human Detected")) {
+            element.classList.add("active");
+        }
+        else if (text.includes("Motion Detected")) {
+            element.classList.add("active");
+        }
+        else if (text.includes("Mouse Active")) {
+            element.classList.add("active");
+        }
+        else if (text.includes("Normal Behaviour")) {
+            element.classList.add("active");
+        }
+
+        else {
+            element.classList.add("idle");
+        }
+    }
+
+    
+
+});
+const video = document.getElementById("video");
+const humanEl = document.getElementById("humanStatus");
+const motionEl = document.getElementById("motionStatus");
+const mouseEl = document.getElementById("mouseStatus");
+const botEl = document.getElementById("botStatus");
+
+let lastMouseMove = Date.now();
+let lastMotionTime = Date.now();
+let humanDetected = false;
+
+// CAMERA PERMISSION
+navigator.mediaDevices.getUserMedia({ video: true })
+.then(stream => {
+    video.srcObject = stream;
+})
+.catch(err => {
+    alert("Camera permission required!");
+});
+
+// MOUSE TRACKING
+document.addEventListener("mousemove", () => {
+    lastMouseMove = Date.now();
+});
+
+// SIMPLE MOTION DETECTION USING FRAME DIFFERENCE
+let canvas = document.createElement("canvas");
+let ctx = canvas.getContext("2d");
+let previousFrame = null;
+
+function detectMotion() {
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    ctx.drawImage(video, 0, 0);
+    let currentFrame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+    if (previousFrame) {
+        let diff = 0;
+        for (let i = 0; i < currentFrame.data.length; i += 4) {
+            diff += Math.abs(currentFrame.data[i] - previousFrame.data[i]);
+        }
+
+        if (diff > 5000000) {
+            lastMotionTime = Date.now();
+        }
+    }
+
+    previousFrame = currentFrame;
+}
+
+setInterval(detectMotion, 1000);
+
+// HUMAN PRESENCE CHECK based on motion
+setInterval(() => {
+    humanDetected = (Date.now() - lastMotionTime) < 5000;
+}, 2000);
+
+// STATUS UPDATE
+setInterval(() => {
+
+    let now = Date.now();
+
+    // HUMAN STATUS
+    if (!humanDetected) {
+        humanEl.innerText = "No Human Detected";
+        humanEl.className = "status danger";
+    } else if (now - lastMotionTime > 5000) {
+        humanEl.innerText = "Human Detected (No Motion)";
+        humanEl.className = "status warning";
+    } else {
+        humanEl.innerText = "Human Detected";
+        humanEl.className = "status active";
+    }
+
+    // MOTION STATUS
+    if (now - lastMotionTime > 5000) {
+        motionEl.innerText = "No Motion";
+        motionEl.className = "status warning";
+    } else {
+        motionEl.innerText = "Motion Detected";
+        motionEl.className = "status active";
+    }
+
+    // MOUSE STATUS
+    if (now - lastMouseMove > 5000) {
+        mouseEl.innerText = "Mouse Idle";
+        mouseEl.className = "status warning";
+    } else {
+        mouseEl.innerText = "Mouse Active";
+        mouseEl.className = "status active";
+    }
+
+    // BOT STATUS
+    if (!humanDetected && (now - lastMouseMove < 5000)) {
+        botEl.innerText = "Bot Behaviour Detected";
+        botEl.className = "status danger";
+    } else {
+        botEl.innerText = "Normal Behaviour";
+        botEl.className = "status active";
+    }
+
+    // SEND DATA TO BACKEND
+    fetch("/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            human: humanEl.innerText,
+            motion: motionEl.innerText,
+            mouse: mouseEl.innerText,
+            bot: botEl.innerText
+        })
+    });
+
+}, 2000);
+
+
+</script>
+
+</body>
+</html>
